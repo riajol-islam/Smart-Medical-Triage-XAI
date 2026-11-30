@@ -129,6 +129,66 @@ try:
     plt.tight_layout()
     st.pyplot(fig)
 
+    with st.expander("🔬 Dynamic Model & Feature Telemetry", expanded=False):
+      pulse_pressure = systolic_bp - diastolic_bp
+      bmi_status = (
+          "Underweight (<18.5)"
+          if bmi < 18.5
+          else (
+              "Normal (18.5–24.9)"
+              if bmi < 25
+              else (
+                  "Overweight (25.0–29.9)"
+                  if bmi < 30
+                  else "Obese (30.0+)"
+              )
+          )
+      )
+      bp_flag = (
+          "Elevated / High BP"
+          if (systolic_bp >= 130 or diastolic_bp >= 85)
+          else "Within Standard Range"
+      )
+
+      t1, t2, t3 = st.columns(3)
+      t1.metric("Model Class", type(model).__name__)
+      t2.metric("Pulse Pressure", f"{pulse_pressure} mmHg")
+      t3.metric("BMI Category", bmi_status)
+
+      st.markdown(f"**Hemodynamic Status:** `{bp_flag}`")
+      st.markdown("**Active 12-Feature Schema:**")
+      st.code(", ".join(feature_order), language="text")
+
+      shap_df = pd.DataFrame({"Feature": feature_order, "SHAP Value": vals})
+      shap_df["Abs Impact"] = shap_df["SHAP Value"].abs()
+      shap_df = shap_df.sort_values("Abs Impact", ascending=False)
+
+      top_pos = shap_df[shap_df["SHAP Value"] > 0].head(3)
+      top_neg = shap_df[shap_df["SHAP Value"] < 0].head(3)
+
+      c_pos, c_neg = st.columns(2)
+      with c_pos:
+        st.markdown("**🔺 Top Risk-Increasing Drivers**")
+        if not top_pos.empty:
+          st.dataframe(
+              top_pos[["Feature", "SHAP Value"]],
+              hide_index=True,
+              use_container_width=True,
+          )
+        else:
+          st.caption("No positive SHAP drivers for this input.")
+
+      with c_neg:
+        st.markdown("**🔹 Top Risk-Decreasing Drivers**")
+        if not top_neg.empty:
+          st.dataframe(
+              top_neg[["Feature", "SHAP Value"]],
+              hide_index=True,
+              use_container_width=True,
+          )
+        else:
+          st.caption("No negative SHAP drivers for this input.")
+
 except FileNotFoundError:
   st.warning(
       "`triage_model.pkl` was not found in the repository root yet. Upload"
